@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LOD Knowledge Brain — Dreemz Agent</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface-2: #1a1a26;
+    --border: #2a2a3a;
+    --text: #e0e0e8;
+    --text-dim: #6a6a80;
+    --text-muted: #444460;
+    --accent: #6366f1;
+    --accent-glow: rgba(99, 102, 241, 0.3);
+    --focus-glow: rgba(99, 102, 241, 0.15);
+    --green: #22c55e;
+    --green-dim: rgba(34, 197, 94, 0.2);
+    --orange: #f59e0b;
+    --orange-dim: rgba(245, 158, 11, 0.15);
+    --red: #ef4444;
+    --cyan: #06b6d4;
+    --pink: #ec4899;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', system-ui, sans-serif;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* ===== LAYOUT ===== */
+  .container {
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    height: 100vh;
+    gap: 1px;
+    background: var(--border);
+  }
+
+  /* ===== HEADER BAR ===== */
+  .header {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 44px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    z-index: 100;
+    backdrop-filter: blur(20px);
+  }
+  .header-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .header-title .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    animation: pulse 2s infinite;
+  }
+  .header-controls {
+    display: flex;
+    gap: 8px;
+  }
+  .header-btn {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    padding: 4px 12px;
+    border-radius: 6px;
+    font-size: 11px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.2s;
+  }
+  .header-btn:hover { color: var(--text); border-color: var(--accent); }
+  .header-btn.active { color: var(--accent); border-color: var(--accent); background: var(--focus-glow); }
+
+  .container { margin-top: 44px; height: calc(100vh - 44px); }
+
+  /* ===== CHAT PANEL ===== */
+  .chat-panel {
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .chat-header {
+    padding: 16px 20px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .chat-header h2 {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+  .chat-header p {
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  .chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .msg {
+    max-width: 85%;
+    padding: 10px 14px;
+    border-radius: 14px;
+    font-size: 13px;
+    line-height: 1.5;
+    opacity: 0;
+    transform: translateY(10px);
+    animation: msgIn 0.4s ease forwards;
+  }
+  .msg.user {
+    align-self: flex-end;
+    background: var(--accent);
+    color: white;
+    border-bottom-right-radius: 4px;
+  }
+  .msg.agent {
+    align-self: flex-start;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-bottom-left-radius: 4px;
+  }
+  .msg .sender {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+    opacity: 0.6;
+  }
+  .msg.agent .focus-tag {
+    display: inline-block;
+    font-size: 9px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: var(--accent-glow);
+    color: var(--accent);
+    margin-top: 6px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .typing-indicator {
+    align-self: flex-start;
+    padding: 10px 14px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    border-bottom-left-radius: 4px;
+    display: flex;
+    gap: 4px;
+    opacity: 0;
+    animation: msgIn 0.3s ease forwards;
+  }
+  .typing-indicator span {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--text-dim);
+    animation: typingBounce 1.4s infinite;
+  }
+  .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+  .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+
+  /* ===== BRAIN PANEL ===== */
+  .brain-panel {
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+  .brain-header {
+    padding: 16px 24px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .brain-header h2 {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .focus-path {
+    font-size: 11px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text-dim);
+    background: var(--surface-2);
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+  .focus-path .active-segment { color: var(--accent); font-weight: 500; }
+
+  .brain-viewport {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 24px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  /* ===== KNOWLEDGE NODES ===== */
+  .k-node {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 8px;
+    transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    overflow: hidden;
+    cursor: pointer;
+    position: relative;
+  }
+  .k-node:hover { border-color: #3a3a50; }
+
+  /* LOD: Handle (collapsed) */
+  .k-node.lod-handle {
+    background: var(--surface);
+    padding: 8px 14px;
+    font-size: 12px;
+    color: var(--text-dim);
+    border-left: 3px solid var(--border);
+  }
+  .k-node.lod-handle .node-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .k-node.lod-handle .node-content,
+  .k-node.lod-handle .node-detail { display: none; }
+
+  /* LOD: Summary */
+  .k-node.lod-summary {
+    background: var(--surface);
+    padding: 12px 16px;
+    border-left: 3px solid var(--cyan);
+  }
+  .k-node.lod-summary .node-label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .k-node.lod-summary .node-content {
+    font-size: 11px;
+    color: var(--text-dim);
+    line-height: 1.6;
+    padding-left: 4px;
+    border-left: 1px solid var(--border);
+    margin-left: 2px;
+  }
+  .k-node.lod-summary .node-detail { display: none; }
+
+  /* LOD: Detail (focused) */
+  .k-node.lod-detail {
+    background: var(--surface-2);
+    padding: 16px 20px;
+    border-left: 3px solid var(--accent);
+    border-color: var(--accent);
+    box-shadow: 0 0 30px var(--accent-glow), inset 0 0 30px var(--focus-glow);
+  }
+  .k-node.lod-detail .node-label {
+    font-size: 14px;
+    font-weight: 600;
+    color: white;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .k-node.lod-detail .node-content {
+    font-size: 12px;
+    color: var(--text);
+    line-height: 1.7;
+    margin-bottom: 10px;
+    padding-left: 4px;
+    border-left: 2px solid var(--accent);
+    margin-left: 2px;
+    padding: 8px 12px;
+    background: rgba(99, 102, 241, 0.05);
+    border-radius: 0 6px 6px 0;
+  }
+  .k-node.lod-detail .node-detail {
+    font-size: 11px;
+    color: var(--text-dim);
+    line-height: 1.7;
+    padding: 10px 14px;
+    background: var(--surface);
+    border-radius: 6px;
+    font-family: 'JetBrains Mono', monospace;
+    white-space: pre-wrap;
+  }
+
+  /* Children container */
+  .k-children {
+    margin-left: 16px;
+    padding-left: 12px;
+    border-left: 1px dashed var(--border);
+    margin-top: 4px;
+  }
+  .k-node.lod-handle .k-children { display: none; }
+
+  /* LOD badge */
+  .lod-badge {
+    font-size: 9px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    flex-shrink: 0;
+  }
+  .lod-handle .lod-badge {
+    background: var(--surface-2);
+    color: var(--text-muted);
+  }
+  .lod-summary .lod-badge {
+    background: rgba(6, 182, 212, 0.15);
+    color: var(--cyan);
+  }
+  .lod-detail .lod-badge {
+    background: var(--accent-glow);
+    color: var(--accent);
+  }
+
+  /* Status icons */
+  .status-icon {
+    font-size: 10px;
+    flex-shrink: 0;
+  }
+  .status-complete { color: var(--green); }
+  .status-pending { color: var(--orange); }
+  .status-gap { color: var(--red); }
+
+  /* Gaps highlight */
+  .gap-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    margin-top: 4px;
+    background: var(--orange-dim);
+    border-radius: 6px;
+    font-size: 11px;
+    color: var(--orange);
+    border: 1px solid rgba(245, 158, 11, 0.2);
+  }
+  .gap-item::before {
+    content: '?';
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: var(--orange);
+    color: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  /* Knowledge update flash */
+  .k-node.just-updated {
+    animation: updateFlash 1.5s ease;
+  }
+
+  /* LOD Legend */
+  .lod-legend {
+    position: absolute;
+    bottom: 16px;
+    right: 24px;
+    display: flex;
+    gap: 12px;
+    font-size: 10px;
+    color: var(--text-dim);
+    background: var(--surface);
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    z-index: 10;
+  }
+  .lod-legend-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .lod-legend-dot {
+    width: 8px; height: 8px;
+    border-radius: 2px;
+  }
+  .lod-legend-dot.handle { background: var(--text-muted); }
+  .lod-legend-dot.summary { background: var(--cyan); }
+  .lod-legend-dot.detail { background: var(--accent); }
+
+  /* ===== PROMPT OUTPUT PANEL ===== */
+  .prompt-panel {
+    position: fixed;
+    bottom: 0;
+    left: 381px;
+    right: 0;
+    height: 0;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    transition: height 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    overflow: hidden;
+    z-index: 50;
+  }
+  .prompt-panel.open { height: 240px; }
+  .prompt-panel-header {
+    padding: 10px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+  }
+  .prompt-panel-header h3 {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .prompt-panel-close {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-size: 16px;
+  }
+  .prompt-panel-content {
+    padding: 12px 24px;
+    font-size: 11px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text-dim);
+    line-height: 1.6;
+    overflow-y: auto;
+    height: calc(100% - 42px);
+    white-space: pre-wrap;
+  }
+  .prompt-highlight { color: var(--accent); }
+  .prompt-dim { color: var(--text-muted); }
+
+  /* ===== ANIMATIONS ===== */
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+  @keyframes msgIn {
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes typingBounce {
+    0%, 60%, 100% { transform: translateY(0); }
+    30% { transform: translateY(-4px); }
+  }
+  @keyframes updateFlash {
+    0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6); }
+    50% { box-shadow: 0 0 20px 4px rgba(34, 197, 94, 0.3); }
+    100% { box-shadow: none; }
+  }
+  @keyframes focusIn {
+    from { transform: scale(0.98); opacity: 0.7; }
+    to { transform: scale(1); opacity: 1; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-title">
+    <span class="dot"></span>
+    LOD Knowledge Brain — Level of Detail Visualization
+  </div>
+  <div class="header-controls">
+    <button class="header-btn active" id="btn-auto" onclick="toggleAutoPlay()">Auto Demo</button>
+    <button class="header-btn" id="btn-prompt" onclick="togglePromptPanel()">Show Assembled Prompt</button>
+    <button class="header-btn" onclick="resetDemo()">Reset</button>
+  </div>
+</div>
+
+<div class="container">
+  <!-- CHAT PANEL -->
+  <div class="chat-panel">
+    <div class="chat-header">
+      <h2>Dreemz Voice Session</h2>
+      <p>Simulated conversation — watch the brain react</p>
+    </div>
+    <div class="chat-messages" id="chat"></div>
+  </div>
+
+  <!-- BRAIN PANEL -->
+  <div class="brain-panel">
+    <div class="brain-header">
+      <h2>Agent Knowledge Brain</h2>
+      <div class="focus-path" id="focus-path">focus: <span class="active-segment">root</span></div>
+    </div>
+    <div class="brain-viewport" id="brain"></div>
+    <div class="lod-legend">
+      <div class="lod-legend-item"><div class="lod-legend-dot handle"></div> Handle</div>
+      <div class="lod-legend-item"><div class="lod-legend-dot summary"></div> Summary</div>
+      <div class="lod-legend-item"><div class="lod-legend-dot detail"></div> Detail (focus)</div>
+    </div>
+  </div>
+</div>
+
+<div class="prompt-panel" id="prompt-panel">
+  <div class="prompt-panel-header">
+    <h3>Assembled System Prompt (what the model actually receives)</h3>
+    <button class="prompt-panel-close" onclick="togglePromptPanel()">&times;</button>
+  </div>
+  <div class="prompt-panel-content" id="prompt-content"></div>
+</div>
+
+<script>
+// ===== DATA (from data.ts) =====
+const USER = {
+  name: 'Yuval Manzura', nameHe: 'יובל מנצורה', username: 'yuval_manzura',
+  platform: 'Dreemz', device: 'Android, Galaxy S23 Ultra', memberSince: 'April 2021',
+  motto: 'Dreams are meant to come true', country: 'Israel',
+  stats: { posts: 331, followers: 804, following: 1432, coins: 264, challengeLevel: 125, aiChallenges: 124 },
+};
+
+const MILESTONES = [
+  { num: 1, title: 'A decision at age 16', completed: true },
+  { num: 2, title: 'Finding a partner', completed: true },
+  { num: 3, title: 'Entering high-tech', completed: true },
+  { num: 4, title: 'Defining the problem', completed: true },
+  { num: 5, title: 'MVP for 10 users', completed: true },
+  { num: 6, title: 'Alpha for 100 users', completed: true },
+  { num: 7, title: 'Launch on app stores', completed: true },
+  { num: 8, title: 'Reaching 500 users', completed: true },
+  { num: 9, title: 'Reaching 1,000 users', completed: true },
+  { num: 10, title: 'Reaching 3,000 users', completed: true },
+  { num: 11, title: 'Reaching 5,000 users', completed: true },
+  { num: 12, title: 'Reaching 10,000 users', completed: true },
+  { num: 13, title: 'Finding an investor', completed: true },
+  { num: 14, title: 'Establishing the company', completed: true },
+  { num: 15, title: 'Building the core team', completed: true },
+  { num: 16, title: 'Adding dreams feature', completed: true },
+  { num: 17, title: 'Adding milestones feature', completed: true },
+  { num: 18, title: 'Adding episodes feature', completed: true },
+  { num: 19, title: 'Adding video support', completed: true },
+  { num: 20, title: 'Adding gamification', completed: true },
+  { num: 21, title: 'Adding AI features', completed: true },
+  { num: 22, title: 'Adding social features', completed: true },
+  { num: 23, title: 'Winning national competition (383 startups)', completed: true },
+  { num: 24, title: 'Raising 6M ILS seed funding', completed: true },
+  { num: 25, title: 'Reaching 20,000 users', completed: true },
+  { num: 26, title: 'Raising 2M USD international round', completed: true },
+  { num: 27, title: 'Pitching at Manhattan NYC', completed: true },
+  { num: 28, title: 'Reaching 50,000 users', completed: true },
+  { num: 29, title: 'Launching in the US', completed: true },
+  { num: 30, title: 'Launching globally', completed: true },
+  { num: 31, title: 'Reaching 100,000 dreamers', completed: true },
+  { num: 32, title: 'Media features and press coverage', completed: true },
+  { num: 33, title: 'Revenue started', completed: true },
+  { num: 34, title: 'Creating community programs', completed: true },
+  { num: 35, title: 'Improve retention & DAU', completed: false,
+    gaps: ['What is the current DAU?', 'What retention strategies have been tried?'] },
+  { num: 36, title: 'Sustainable monetization model', completed: false,
+    gaps: ['What revenue streams exist?', 'What pricing models tested?'] },
+  { num: 37, title: 'Celebrity marketing campaign', completed: false,
+    gaps: ['Any celebrity contacts made?', 'Marketing budget available?'] },
+  { num: 38, title: 'Reach 1 million users', completed: false },
+  { num: 39, title: 'Reach 100 million+ users', completed: false },
+  { num: 40, title: 'Dreemz becomes a global movement', completed: false },
+];
+
+const ACHIEVEMENTS = [
+  { id: 'competition', title: 'Won state startup competition', numbers: '383 startups', category: 'competition' },
+  { id: 'fund-seed', title: 'Raised seed funding', numbers: '6M ILS', category: 'fundraising' },
+  { id: 'fund-intl', title: 'Raised international round', numbers: '2M USD', category: 'fundraising' },
+  { id: 'fund-public', title: 'Public fundraise max target', numbers: '7.4M ILS', category: 'fundraising' },
+  { id: 'manhattan', title: 'Pitched at Manhattan NYC', category: 'global' },
+  { id: 'global', title: 'Launched globally', category: 'global' },
+  { id: 'users-100k', title: '100K+ dreamers', category: 'growth' },
+  { id: 'revenue', title: 'Revenue started', category: 'growth' },
+  { id: 'media', title: 'Featured in media', category: 'media' },
+];
+
+const completed = MILESTONES.filter(m => m.completed).length;
+const total = MILESTONES.length;
+const remaining = MILESTONES.filter(m => !m.completed);
+
+// ===== KNOWLEDGE TREE =====
+// Build the actual tree structure with id, handle, summary, detail, children, gaps
+
+function buildTree() {
+  return {
+    id: 'root',
+    label: `${USER.name} (${USER.nameHe})`,
+    handle: `${USER.name} — ${USER.platform} founder`,
+    summary: `${USER.name} (${USER.nameHe}) — @${USER.username}\nPlatform: ${USER.platform} | Since: ${USER.memberSince}\n${USER.stats.posts} posts, ${USER.stats.followers} followers\nMain dream: Building Dreemz (${completed}/${total})`,
+    detail: `Name: ${USER.name} (${USER.nameHe})\nUsername: @${USER.username}\nPlatform: ${USER.platform} (${USER.device})\nMember since: ${USER.memberSince}\nMotto: "${USER.motto}"\nCountry: ${USER.country}\nStats: ${USER.stats.posts} posts, ${USER.stats.followers} followers, ${USER.stats.following} following\n${USER.stats.coins} coins, challenge level ${USER.stats.challengeLevel}`,
+    children: [
+      {
+        id: 'dreams',
+        label: 'Dreams',
+        handle: `Dreams (1)`,
+        summary: `Dreams:\n- Building the Dreemz Platform (${completed}/${total})`,
+        detail: `DREAMS:\nBuilding the Dreemz Platform\nProgress: ${completed}/${total} (${Math.round(completed/total*100)}%)\nScore: 600 | Followers: 405`,
+        children: [{
+          id: 'dream-dreemz',
+          label: 'Dreemz Platform',
+          handle: `Dream: Dreemz Platform (${completed}/${total} milestones)`,
+          summary: `Dream: Building the Dreemz Platform\nScore: 600 | Followers: 405 | Created: April 2021\nProgress: ${completed}/${total} milestones (${Math.round(completed/total*100)}%)\nNext: ${remaining[0].title}`,
+          detail: `Dream: יצירת פלטפורמה לשיתוף חלומות ועזרה הדדית\nYuval's life mission — building Dreemz where people share dreams, break them into milestones, support each other.\nStarted dreaming at age 16.\n\nCreated: April 2021 | Score: 600 | Followers: 405\n\nMilestones (${total} total: ${completed} completed, ${remaining.length} remaining)`,
+          children: MILESTONES.map(m => ({
+            id: `milestone-${m.num}`,
+            label: `#${m.num}: ${m.title}`,
+            handle: `${m.completed ? '✓' : '○'} #${m.num}: ${m.title}`,
+            summary: `Milestone #${m.num}: ${m.title}\nStatus: ${m.completed ? 'Completed' : 'In progress'}`,
+            detail: `Milestone #${m.num}: ${m.title}\nStatus: ${m.completed ? 'COMPLETED' : 'IN PROGRESS — active goal'}${m.gaps ? '\n\nKnowledge gaps:\n' + m.gaps.map(g => '- ' + g).join('\n') : ''}`,
+            gaps: m.gaps,
+            isCompleted: m.completed,
+          })),
+        }],
+      },
+      {
+        id: 'achievements',
+        label: 'Achievements',
+        handle: `Key Achievements (${ACHIEVEMENTS.length})`,
+        summary: ACHIEVEMENTS.map(a => `- ${a.title}${a.numbers ? ` (${a.numbers})` : ''}`).join('\n'),
+        detail: `KEY ACHIEVEMENTS:\n${ACHIEVEMENTS.map(a => `- ${a.title}${a.numbers ? ` — ${a.numbers}` : ''}`).join('\n')}\n\nFundraising total: 6M ILS + 2M USD + 7.4M ILS`,
+        children: ACHIEVEMENTS.map(a => ({
+          id: `achievement-${a.id}`,
+          label: a.title,
+          handle: `${a.title}${a.numbers ? ` (${a.numbers})` : ''}`,
+          summary: `${a.title}${a.numbers ? ` — ${a.numbers}` : ''}\nCategory: ${a.category}`,
+          detail: `Achievement: ${a.title}\n${a.numbers ? `Numbers: ${a.numbers}\n` : ''}Category: ${a.category}`,
+        })),
+      },
+    ],
+  };
+}
+
+// ===== LOD ENGINE =====
+
+let focusPath = ['root'];
+let tree = buildTree();
+let sessionUpdates = [];
+
+function getLOD(nodePath, focusP) {
+  const np = nodePath.join('/');
+  const fp = focusP.join('/');
+
+  if (np === fp) return 'detail';
+  if (fp.startsWith(np + '/')) return 'summary'; // ancestor of focus
+  if (np.startsWith(fp + '/')) return 'summary'; // child of focus
+  // sibling check
+  if (nodePath.length === focusP.length && nodePath.length > 1) {
+    const parentA = nodePath.slice(0, -1).join('/');
+    const parentB = focusP.slice(0, -1).join('/');
+    if (parentA === parentB) return 'summary';
+  }
+  return 'handle';
+}
+
+function shouldShowChildren(nodePath, focusP) {
+  const np = nodePath.join('/');
+  const fp = focusP.join('/');
+  return fp.startsWith(np) || np === fp;
+}
+
+// ===== RENDERING =====
+
+function renderNode(node, currentPath = []) {
+  const nodePath = [...currentPath, node.id];
+  const lod = getLOD(nodePath, focusPath);
+  const showChildren = node.children && shouldShowChildren(nodePath, focusPath);
+
+  // For milestones in handle mode, group completed ones
+  const isHandle = lod === 'handle';
+
+  let html = `<div class="k-node lod-${lod}" data-path="${nodePath.join('/')}" onclick="event.stopPropagation(); setFocus('${nodePath.join('/')}')">`;
+
+  // Label
+  html += `<div class="node-label">`;
+  if (node.isCompleted !== undefined) {
+    html += `<span class="status-icon ${node.isCompleted ? 'status-complete' : 'status-pending'}">${node.isCompleted ? '●' : '○'}</span>`;
+  }
+  html += `<span>${escHtml(lod === 'handle' ? node.handle : node.label)}</span>`;
+  html += `<span class="lod-badge">${lod}</span>`;
+  html += `</div>`;
+
+  // Summary content
+  if (lod === 'summary' || lod === 'detail') {
+    const content = lod === 'detail' ? node.detail : node.summary;
+    html += `<div class="node-content">${escHtml(content).replace(/\n/g, '<br>')}</div>`;
+  }
+
+  // Detail extra
+  if (lod === 'detail' && node.detail) {
+    // Show gaps
+    if (node.gaps && node.gaps.length > 0) {
+      html += node.gaps.map(g => `<div class="gap-item">${escHtml(g)}</div>`).join('');
+    }
+  }
+
+  // Children
+  if (showChildren && node.children) {
+    // For large milestone lists, group completed in handle mode
+    const milestoneChildren = node.children.length > 10;
+    html += `<div class="k-children">`;
+
+    if (milestoneChildren && lod !== 'detail') {
+      // Group completed milestones into a summary row
+      const completedMs = node.children.filter(c => c.isCompleted);
+      const pendingMs = node.children.filter(c => c.isCompleted === false);
+      if (completedMs.length > 0) {
+        html += `<div class="k-node lod-handle" style="border-left-color: var(--green)" data-path="${nodePath.join('/')}/completed-group">`;
+        html += `<div class="node-label"><span class="status-icon status-complete">●</span> <span>${completedMs.length} completed milestones (#1-#${completedMs[completedMs.length-1].label.match(/#(\d+)/)?.[1] || '34'})</span><span class="lod-badge">handle</span></div>`;
+        html += `</div>`;
+      }
+      pendingMs.forEach(c => { html += renderNode(c, nodePath); });
+    } else {
+      node.children.forEach(c => { html += renderNode(c, nodePath); });
+    }
+    html += `</div>`;
+  }
+
+  html += `</div>`;
+  return html;
+}
+
+function renderTree() {
+  const brain = document.getElementById('brain');
+  brain.innerHTML = renderNode(tree);
+
+  // Update focus path display
+  const fpEl = document.getElementById('focus-path');
+  const segments = focusPath.map((seg, i) => {
+    const isLast = i === focusPath.length - 1;
+    return isLast ? `<span class="active-segment">${seg}</span>` : seg;
+  });
+  fpEl.innerHTML = `focus: ${segments.join(' / ')}`;
+
+  // Update prompt panel
+  updatePromptPanel();
+
+  // Scroll focused node into view
+  requestAnimationFrame(() => {
+    const focused = brain.querySelector('.lod-detail');
+    if (focused) {
+      focused.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  });
+}
+
+function setFocus(pathStr) {
+  focusPath = pathStr.split('/');
+  renderTree();
+}
+
+function updatePromptPanel() {
+  const content = document.getElementById('prompt-content');
+  // Build a representation of the assembled prompt
+  let prompt = '';
+  prompt += `<span class="prompt-dim">// ===== ASSEMBLED SYSTEM PROMPT =====</span>\n`;
+  prompt += `<span class="prompt-dim">// Focus: ${focusPath.join(' → ')}</span>\n`;
+  prompt += `<span class="prompt-dim">// LOD: focused node=detail, neighbors=summary, rest=handle</span>\n\n`;
+
+  // Render each node at its LOD
+  prompt += renderPromptNode(tree, []);
+
+  // Session updates
+  if (sessionUpdates.length > 0) {
+    prompt += `\n\n<span class="prompt-highlight">===== SESSION LEARNINGS =====</span>\n`;
+    sessionUpdates.forEach(u => {
+      prompt += `- ${u.field}: ${u.value} (re: ${u.nodeId})\n`;
+    });
+  }
+
+  content.innerHTML = prompt;
+}
+
+function renderPromptNode(node, currentPath, indent = 0) {
+  const nodePath = [...currentPath, node.id];
+  const lod = getLOD(nodePath, focusPath);
+  const showChildren = node.children && shouldShowChildren(nodePath, focusPath);
+  const pad = '  '.repeat(indent);
+  let out = '';
+
+  const lodColor = lod === 'detail' ? 'prompt-highlight' : lod === 'summary' ? '' : 'prompt-dim';
+
+  if (lod === 'detail') {
+    out += `${pad}<span class="${lodColor}">[DETAIL] ${escHtml(node.detail)}</span>\n`;
+  } else if (lod === 'summary') {
+    out += `${pad}[SUMMARY] ${escHtml(node.summary.split('\n')[0])}\n`;
+    const rest = node.summary.split('\n').slice(1);
+    rest.forEach(line => {
+      out += `${pad}  ${escHtml(line)}\n`;
+    });
+  } else {
+    out += `${pad}<span class="${lodColor}">[HANDLE] ${escHtml(node.handle)}</span>\n`;
+  }
+
+  if (showChildren && node.children) {
+    node.children.forEach(c => {
+      out += renderPromptNode(c, nodePath, indent + 1);
+    });
+  }
+
+  return out;
+}
+
+function escHtml(str) {
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// ===== CHAT =====
+
+const chatEl = document.getElementById('chat');
+let chatMsgCount = 0;
+
+function addMessage(sender, text, focusTag) {
+  const msg = document.createElement('div');
+  msg.className = `msg ${sender}`;
+  msg.style.animationDelay = `${0.1}s`;
+  let inner = '';
+  if (sender === 'agent') inner += `<div class="sender">Dreemz Mentor</div>`;
+  else inner += `<div class="sender">Yuval</div>`;
+  inner += text;
+  if (focusTag) inner += `<div class="focus-tag">focus → ${focusTag}</div>`;
+  msg.innerHTML = inner;
+  chatEl.appendChild(msg);
+  chatEl.scrollTop = chatEl.scrollHeight;
+  chatMsgCount++;
+}
+
+function addTyping() {
+  const el = document.createElement('div');
+  el.className = 'typing-indicator';
+  el.id = 'typing';
+  el.innerHTML = '<span></span><span></span><span></span>';
+  chatEl.appendChild(el);
+  chatEl.scrollTop = chatEl.scrollHeight;
+}
+
+function removeTyping() {
+  const el = document.getElementById('typing');
+  if (el) el.remove();
+}
+
+// ===== DEMO SEQUENCE =====
+
+const DEMO_STEPS = [
+  {
+    delay: 1500,
+    action: () => {
+      addMessage('agent', 'יובל! מה קורה אח שלי? 🔥 34 מתוך 40 אבני דרך. איפה הראש היום?');
+      setFocus('root');
+    }
+  },
+  {
+    delay: 3500,
+    action: () => {
+      addMessage('user', 'היי! בוא נדבר על ה-retention. אני צריך לשפר את ה-DAU.');
+      addTyping();
+    }
+  },
+  {
+    delay: 2000,
+    action: () => {
+      removeTyping();
+      // Focus shifts to milestone 35
+      setFocus('root/dreams/dream-dreemz/milestone-35');
+      addMessage('agent',
+        'אבן דרך 35 — שיפור retention ו-DAU. זה הצעד הבא הקריטי. עם 100K+ חולמים על הפלטפורמה, ה-DAU הנוכחי הוא המפתח.',
+        'milestone-35'
+      );
+    }
+  },
+  {
+    delay: 3000,
+    action: () => {
+      addTyping();
+    }
+  },
+  {
+    delay: 1500,
+    action: () => {
+      removeTyping();
+      addMessage('agent', 'אגב, מה ה-DAU הנוכחי? יש לי פער בנתונים פה...');
+    }
+  },
+  {
+    delay: 3000,
+    action: () => {
+      addMessage('user', 'ה-DAU עכשיו בסביבות 8,000');
+    }
+  },
+  {
+    delay: 1500,
+    action: () => {
+      // Agent records knowledge update
+      sessionUpdates.push({ nodeId: 'milestone-35', field: 'current_dau', value: '~8,000' });
+      addMessage('agent', 'רשמתי — DAU ~8,000. זה 8% מ-100K. בוא נבנה תוכנית להעלות את זה.', 'update_knowledge');
+
+      // Flash the milestone node
+      renderTree();
+      setTimeout(() => {
+        const node = document.querySelector('[data-path="root/dreams/dream-dreemz/milestone-35"]');
+        if (node) node.classList.add('just-updated');
+      }, 100);
+    }
+  },
+  {
+    delay: 4000,
+    action: () => {
+      addMessage('user', 'ספר לי על המסע שלי, תזכיר לי כמה רחוק הגעתי');
+      addTyping();
+    }
+  },
+  {
+    delay: 2000,
+    action: () => {
+      removeTyping();
+      // Focus shifts to achievements
+      setFocus('root/achievements');
+      addMessage('agent',
+        'אחי, תסתכל על מה שעשית: ניצחת 383 סטארטאפים. גייסת 6M + 2M USD + 7.4M. הגעת ל-100K חולמים. והשקת GLOBALLY. רוב האנשים חולמים על זה — אתה עשית את זה.',
+        'achievements'
+      );
+    }
+  },
+  {
+    delay: 4000,
+    action: () => {
+      addMessage('user', 'בוא נחזור למבט כללי');
+      setFocus('root/dreams/dream-dreemz');
+      addMessage('agent', 'תראה — 85% done. 6 אבני דרך נשארו. retention, monetization, celebrity marketing, ואז... מיליון. מאה מיליון. תנועה עולמית.', 'dream-dreemz');
+    }
+  },
+];
+
+let demoIndex = 0;
+let demoTimer = null;
+let autoPlaying = true;
+
+function runNextStep() {
+  if (demoIndex >= DEMO_STEPS.length) {
+    autoPlaying = false;
+    document.getElementById('btn-auto').classList.remove('active');
+    return;
+  }
+  const step = DEMO_STEPS[demoIndex];
+  demoTimer = setTimeout(() => {
+    step.action();
+    demoIndex++;
+    if (autoPlaying) runNextStep();
+  }, step.delay);
+}
+
+function toggleAutoPlay() {
+  autoPlaying = !autoPlaying;
+  document.getElementById('btn-auto').classList.toggle('active', autoPlaying);
+  if (autoPlaying && demoIndex < DEMO_STEPS.length) {
+    runNextStep();
+  } else {
+    clearTimeout(demoTimer);
+  }
+}
+
+function togglePromptPanel() {
+  const panel = document.getElementById('prompt-panel');
+  panel.classList.toggle('open');
+  document.getElementById('btn-prompt').classList.toggle('active', panel.classList.contains('open'));
+}
+
+function resetDemo() {
+  clearTimeout(demoTimer);
+  demoIndex = 0;
+  sessionUpdates = [];
+  chatEl.innerHTML = '';
+  chatMsgCount = 0;
+  focusPath = ['root'];
+  tree = buildTree();
+  renderTree();
+  autoPlaying = true;
+  document.getElementById('btn-auto').classList.add('active');
+  runNextStep();
+}
+
+// ===== INIT =====
+renderTree();
+runNextStep();
+</script>
+</body>
+</html>
